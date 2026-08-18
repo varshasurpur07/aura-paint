@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuraPaint - Hands-Free Gesture Air Painting</title>
+  <meta name="description" content="Draw in the air using your webcam and hand gestures. A premium hands-free finger-painting experience.">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  
+  <!-- MediaPipe Hands & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  
+  <!-- Local Styles -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Onboarding / Welcome Screen -->
+  <div id="onboardingScreen" class="onboarding-screen">
+    <div class="onboarding-content glass-panel">
+      <h2 class="onboarding-title">AuraPaint</h2>
+      <p class="onboarding-text">
+        Welcome to a premium hands-free digital art experience. AuraPaint tracks your hand movements via your webcam, enabling you to paint directly in the air using intuitive gestures.
+      </p>
+      
+      <div class="gestures-grid">
+        <div class="gesture-card">
+          <div class="gesture-icon-wrapper">
+            <i class="fa-solid fa-hand-pointer"></i>
+          </div>
+          <h4>Hover to Navigate</h4>
+          <p>Raise your index finger to move the cursor across the canvas.</p>
+        </div>
+        <div class="gesture-card">
+          <div class="gesture-icon-wrapper">
+            <i class="fa-solid fa-hand-back-fist"></i>
+          </div>
+          <h4>Pinch to Draw</h4>
+          <p>Bring your thumb and index finger together to start painting lines.</p>
+        </div>
+      </div>
+      
+      <p class="onboarding-text" style="font-size: 0.85rem;">
+        <i class="fa-solid fa-circle-info" style="color: var(--accent-color);"></i> 
+        Make sure you are in a well-lit area and your full hand is visible to the camera.
+      </p>
+      
+      <button id="startBtn" class="onboarding-btn">Grant Camera & Start</button>
+    </div>
+  </div>
+
+  <!-- Interactive Toast Notification -->
+  <div id="toast" class="toast-msg">
+    <i id="toastIcon" class="fa-solid fa-circle-check"></i>
+    <span id="toastText">Canvas cleared</span>
+  </div>
+
+  <!-- Hands-Free Hover Cursor -->
+  <div id="handsfreeCursor" class="handsfree-cursor">
+    <div id="hoverRing" class="hover-ring"></div>
+  </div>
+
+  <!-- The Webcam Feed & Painting Canvas Container -->
+  <div class="canvas-container">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="paintCanvas"></canvas>
+  </div>
+
+  <!-- UI Controls Overlay -->
+  <div class="ui-overlay">
+    
+    <!-- Top Status Bar -->
+    <div class="top-bar glass-panel">
+      <div class="logo-section">
+        <h1>
+          <i class="fa-solid fa-wand-magic-sparkles"></i> 
+          <span>AuraPaint</span>
+        </h1>
+      </div>
+      
+      <div class="status-indicator">
+        <div id="statusDot" class="status-dot"></div>
+        <span id="statusText">Model Loading...</span>
+      </div>
+    </div>
+    
+    <!-- Left Gesture Help Card -->
+    <div class="gesture-help-card glass-panel">
+      <h3>Quick Controls</h3>
+      <div class="gesture-item">
+        <div class="gesture-icon-wrapper"><i class="fa-solid fa-hand-pointer"></i></div>
+        <div>
+          <strong>Hover</strong>
+          <p>Move pointer, select tools</p>
+        </div>
+      </div>
+      <div class="gesture-item">
+        <div class="gesture-icon-wrapper"><i class="fa-solid fa-circle"></i></div>
+        <div>
+          <strong>Pinch</strong>
+          <p>Paint / click buttons</p>
+        </div>
+      </div>
+      <div class="gesture-item">
+        <div class="gesture-icon-wrapper"><i class="fa-solid fa-eye-slash"></i></div>
+        <div>
+          <strong>Webcam Mode</strong>
+          <p>Toggle overlay opacity in sidebar</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Actions Sidebar -->
+    <div class="sidebar-panel glass-panel">
+      <button id="undoBtn" class="sidebar-btn" title="Undo (Pinch to activate)" data-action="undo">
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+      <button id="redoBtn" class="sidebar-btn" title="Redo (Pinch to activate)" data-action="redo">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+      <button id="clearBtn" class="sidebar-btn" title="Clear Canvas (Pinch to activate)" data-action="clear">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+      <button id="toggleCamBtn" class="sidebar-btn" title="Toggle Webcam Feed" data-action="toggleCam">
+        <i class="fa-solid fa-video"></i>
+      </button>
+      <button id="downloadBtn" class="sidebar-btn" title="Download Painting" data-action="download">
+        <i class="fa-solid fa-download"></i>
+      </button>
+      
+      <div class="brush-size-panel">
+        <div id="sizePreview" class="brush-size-preview"></div>
+        <input type="range" id="brushSlider" class="brush-slider" min="2" max="40" value="8" title="Brush Size">
+      </div>
+    </div>
+
+    <!-- Bottom Palette & Colors Bar -->
+    <div class="bottom-bar glass-panel">
+      <div class="palette-container">
+        <!-- Vibrant color swatches -->
+        <div class="color-swatch active" style="background-color: #00f0ff;" data-color="#00f0ff"></div>
+        <div class="color-swatch" style="background-color: #ff007f;" data-color="#ff007f"></div>
+        <div class="color-swatch" style="background-color: #39ff14;" data-color="#39ff14"></div>
+        <div class="color-swatch" style="background-color: #fffb00;" data-color="#fffb00"></div>
+        <div class="color-swatch" style="background-color: #b026ff;" data-color="#b026ff"></div>
+        <div class="color-swatch" style="background-color: #ff6b00;" data-color="#ff6b00"></div>
+        <div class="color-swatch" style="background-color: #ffffff;" data-color="#ffffff"></div>
+        
+        <!-- Eraser swatch -->
+        <button id="eraserBtn" class="sidebar-btn" style="border-radius: 50%; width: 44px; height: 44px;" title="Eraser Mode" data-color="eraser">
+          <i class="fa-solid fa-eraser"></i>
+        </button>
+        
+        <!-- Custom color picker -->
+        <div class="custom-picker-wrapper" title="Custom Color">
+          <input type="color" id="customColorPicker" value="#00f0ff">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Core Script -->
+  <script src="app.js"></script>
+</body>
+</html>

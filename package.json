@@ -1,0 +1,17 @@
+{
+  "name": "aurapaint",
+  "version": "1.0.0",
+  "description": "Premium hands-free digital air painting web application with hand gestures.",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx -y http-server -p 8080 -c-1"
+  },
+  "keywords": [
+    "mediapipe",
+    "handsfree",
+    "gesture-recognition",
+    "canvas-painting"
+  ],
+  "author": "Antigravity Dev Team",
+  "license": "MIT"
+}
